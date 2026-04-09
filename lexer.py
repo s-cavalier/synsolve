@@ -1,6 +1,7 @@
 import re
 from dataclasses import dataclass
 
+
 class Lexer:
     TOKEN_REGEX = {
         "ENV_BEGIN" : r'\\begin\{[A-Za-z]+\}',
@@ -22,8 +23,8 @@ class Lexer:
     class Token:
         type: str
         value: str
-        line: str
-        col: str
+        line: int
+        col: int
 
     def __init__(self, file: str):
         self.file_loc = file
@@ -58,6 +59,13 @@ class Lexer:
     
     def __exit__(self, _, _1, _2):
         self.text_buf.close()
+
+    def __iter__(self):
+        while True:
+            token = self.extract_token()
+            if token is None:
+                return
+            yield token
 
     def _fill_buffer(self):
         if self.eof: return
@@ -143,9 +151,6 @@ class Lexer:
             start_line, start_col = self._update_position(token_value)
             self.ptr = match.end()
 
-            if token_type == "WHITESPACE":
-                continue
-
             if token_type == "ENV_BEGIN":
                 env_name = re.match(r'\\begin\{([A-Za-z]+)\}', token_value).group(1)
                 if env_name in self.RAW_ENVS:
@@ -153,9 +158,3 @@ class Lexer:
                     self.raw_env = env_name
 
             return self.Token(token_type, token_value, start_line, start_col)
-
-with Lexer('demo.q') as lex:
-    while True: 
-        tok = lex.extract_token()
-        if tok is None: break
-        print(tok)
